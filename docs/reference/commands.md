@@ -31,6 +31,11 @@ Clones a drupal.org project into `modules/contrib/<module>`, registers it as a p
 
 If the directory already holds a git checkout, the command asks whether to register it with Composer and uses its current branch.
 
+| Environment variable | Description |
+| -------------------- | ----------- |
+| `DRUPAL_DEV_GIT_NAME` | Set as `user.name` in the new clone's git config. |
+| `DRUPAL_DEV_GIT_EMAIL` | Set as `user.email` in the new clone's git config. |
+
 See [Contrib modules](../guides/contrib-modules.md).
 
 ## `ddev switch`

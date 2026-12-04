@@ -52,6 +52,17 @@ You can work on multiple modules this way; each gets its own git checkout that y
 
 The overlay includes [composer-drupal-lenient](https://github.com/mglaman/composer-drupal-lenient), so contrib modules that don't yet declare compatibility with your core version (e.g. working on `main`/12.x-dev with a module that only supports `^11`) will still install.
 
+### Commit identity
+
+To commit to drupal.org projects with a different name or email from your global git config, such as your drupal.org no-reply address, export these in your `~/.bashrc` or `~/.zshrc`:
+
+```bash
+export DRUPAL_DEV_GIT_NAME="Jane Doe"
+export DRUPAL_DEV_GIT_EMAIL="12345-jane@users.noreply.drupalcode.org"
+```
+
+`ddev add-module` sets them as `user.name` and `user.email` in the config of each new clone. You can set just one of them; git uses the global value for the other. Checkouts that already exist, including core, keep their config. Set the identity there with `git config user.email <email>`.
+
 ### Switching branches
 
 Switch a module to another branch and update its Composer constraint in one step:

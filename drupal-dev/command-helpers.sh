@@ -35,6 +35,29 @@ EOF
   echo "$dir"
 }
 
+# Sets user.name and user.email in a checkout's own git config from
+# DRUPAL_DEV_GIT_NAME and DRUPAL_DEV_GIT_EMAIL. A variable that is unset or
+# empty is skipped, so git keeps using the global value for it. When a write
+# fails, the function prints a warning and returns 0. The checkout still works
+# with the global identity.
+set_git_identity() {
+  set_git_identity_key "$1" user.name "${DRUPAL_DEV_GIT_NAME:-}"
+  set_git_identity_key "$1" user.email "${DRUPAL_DEV_GIT_EMAIL:-}"
+}
+
+# Sets one git config key for set_git_identity(). Does nothing for an empty
+# value.
+set_git_identity_key() {
+  local dir="$1" key="$2" value="$3"
+  [ -n "$value" ] || return 0
+  if git -C "$dir" config "$key" "$value"; then
+    echo "Set $key to $value in $dir."
+  else
+    echo "Warning: could not set $key in $dir. Set it yourself with:"
+    echo "  git -C $dir config $key \"$value\""
+  fi
+}
+
 # Echoes the Composer dev version from the canonical Drupal repo that matches
 # a git branch, or '*' when no match is found.
 find_composer_dev_version() {

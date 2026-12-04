@@ -40,6 +40,10 @@ setup_file() {
   # Ignore Composer security advisories in tests
   export COMPOSER_NO_SECURITY_BLOCKING=1
 
+  # The tests set the commit identity for the clones that need one. Values from
+  # the developer's shell profile would end up in every other clone.
+  unset DRUPAL_DEV_GIT_NAME DRUPAL_DEV_GIT_EMAIL
+
   create_project "${TESTDIR}" "${PROJNAME}"
 
   echo "# ddev add-on get ${DIR} with project ${PROJNAME} in ${TESTDIR}" >&3
@@ -743,6 +747,13 @@ EOF
   assert_file_exists "${TESTDIR}/modules/contrib/token/token.info.yml"
   assert_git_checkout "${TESTDIR}/modules/contrib/token"
 
+  # Without DRUPAL_DEV_GIT_NAME and DRUPAL_DEV_GIT_EMAIL, the clone doesn't get
+  # an identity of its own. Git uses the global one.
+  run git -C "${TESTDIR}/modules/contrib/token" config --local user.name
+  assert_failure
+  run git -C "${TESTDIR}/modules/contrib/token" config --local user.email
+  assert_failure
+
   # Tab completion lists the cloned module and the branches of a checkout
   run ddev __complete remove-module ''
   assert_success
@@ -859,20 +870,36 @@ EOF
   run ddev composer show drupal/token
   assert_failure
 
-  # Clones with a specific branch
-  run ddev add-module --https redirect 8.x-1.x
+  # Clones with a specific branch, and sets the commit identity from the
+  # environment
+  DRUPAL_DEV_GIT_NAME="Jane Doe" DRUPAL_DEV_GIT_EMAIL="12345-jane@users.noreply.drupalcode.org" \
+    run ddev add-module --https redirect 8.x-1.x
   assert_success
   assert_file_exists "${TESTDIR}/modules/contrib/redirect/redirect.info.yml"
   assert_git_checkout "${TESTDIR}/modules/contrib/redirect" "8.x-1.x"
+  run git -C "${TESTDIR}/modules/contrib/redirect" config --local user.name
+  assert_success
+  assert_output "Jane Doe"
+  run git -C "${TESTDIR}/modules/contrib/redirect" config --local user.email
+  assert_success
+  assert_output "12345-jane@users.noreply.drupalcode.org"
 
-  # update-module: clone wse on 3.0.x, switch to 2.0.x, update constraint
-  run ddev add-module --https wse 3.0.x
+  # update-module: clone wse on 3.0.x, switch to 2.0.x, update constraint. Only
+  # the email is set, so the clone keeps the global name.
+  DRUPAL_DEV_GIT_EMAIL="12345-jane@users.noreply.drupalcode.org" \
+    run ddev add-module --https wse 3.0.x
   assert_success
 
   # The jq program that reads require-dev is full of pipes, so this list only
   # shows up when the program reaches the container in one piece.
   assert_output --partial "Dev dependencies (not installed)"
   assert_output --partial "ddev add-module trash"
+
+  run git -C "${TESTDIR}/modules/contrib/wse" config --local user.email
+  assert_success
+  assert_output "12345-jane@users.noreply.drupalcode.org"
+  run git -C "${TESTDIR}/modules/contrib/wse" config --local user.name
+  assert_failure
 
   run git -C "${TESTDIR}/modules/contrib/wse" symbolic-ref --short HEAD
   assert_output "3.0.x"
@@ -985,6 +1012,21 @@ EOF
   run ddev remove-module token
   assert_success
   assert_file_not_exists "${TESTDIR}/modules/token"
+
+  # An existing checkout is registered on the branch it is on, and its git
+  # config is left alone. The module dir is still modules/token here, from the
+  # installer-paths set above. setup() removes the checkout for the next test.
+  git clone -q --branch 8.x-1.x https://git.drupalcode.org/project/token.git "${TESTDIR}/modules/token"
+  DRUPAL_DEV_GIT_NAME="Jane Doe" DRUPAL_DEV_GIT_EMAIL="12345-jane@users.noreply.drupalcode.org" \
+    run bash -c 'echo y | ddev add-module --https token'
+  assert_success
+  assert_output --partial "Using existing checkout on branch: 8.x-1.x"
+  run ddev composer show drupal/token
+  assert_success
+  run git -C "${TESTDIR}/modules/token" config --local user.name
+  assert_failure
+  run git -C "${TESTDIR}/modules/token" config --local user.email
+  assert_failure
 }
 
 @test "pin-core-lock" {

@@ -32,6 +32,10 @@ if [ $# -eq 0 ] || [ $# -gt 2 ]; then
   echo ""
   echo "SSH cloning uses your host SSH keys directly."
   echo ""
+  echo "Environment:"
+  echo "  DRUPAL_DEV_GIT_NAME   Set as user.name in the new clone's git config"
+  echo "  DRUPAL_DEV_GIT_EMAIL  Set as user.email in the new clone's git config"
+  echo ""
   echo "Examples:"
   echo "  ddev add-module token          # auto-detects the latest branch"
   echo "  ddev add-module token 2.0.x    # uses a specific branch"
@@ -94,6 +98,10 @@ else
     echo "Error: Failed to clone drupal/$MODULE_NAME. Check that the module and branch exist."
     exit 1
   fi
+
+  # Commits to drupal.org projects often need a different identity from the
+  # global one, like the drupal.org no-reply address.
+  set_git_identity "$MODULE_DIR"
 
   # Ensure the clone is visible inside the container before composer reads it.
   sync_container
