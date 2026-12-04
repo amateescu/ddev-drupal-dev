@@ -28,6 +28,23 @@ The overlay includes [composer-drupal-lenient](https://github.com/mglaman/compos
 
 If `modules/contrib/<name>` already holds a git checkout, `ddev add-module` offers to register it with Composer instead of cloning. It uses the branch the checkout is on. The checkout can be a git worktree.
 
+### Commit identity
+
+Your global git config may use a different name or email from the one you want on drupal.org commits, such as your drupal.org no-reply address. Export these in your `~/.bashrc` or `~/.zshrc`:
+
+```bash
+export DRUPAL_DEV_GIT_NAME="Jane Doe"
+export DRUPAL_DEV_GIT_EMAIL="12345-jane@users.noreply.drupalcode.org"
+```
+
+`ddev add-module` sets them as `user.name` and `user.email` in the config of each new clone. A variable that is not set is skipped, and git uses the global value for it.
+
+Checkouts that already exist keep their config. This includes core, which you cloned yourself. Set the identity in a checkout with:
+
+```bash
+git config user.email 12345-jane@users.noreply.drupalcode.org
+```
+
 ## Switching branches
 
 `ddev switch` checks out another branch and updates the module's Composer constraint to match:

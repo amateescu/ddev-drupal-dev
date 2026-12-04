@@ -15,7 +15,10 @@ ddev update-module token               # re-sync constraint after switching bran
 ddev remove-module token               # remove require, repo entry, and clone
 ```
 
-Modules land in `modules/contrib/<name>` as git checkouts.
+Modules land in `modules/contrib/<name>` as git checkouts. Export
+`DRUPAL_DEV_GIT_NAME` and `DRUPAL_DEV_GIT_EMAIL` in your shell profile to set
+`user.name` and `user.email` in each new clone, for example to your drupal.org
+no-reply address.
 
 ## Core
 
