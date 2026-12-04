@@ -61,7 +61,7 @@ ddev mr [--https] <project> <merge request or issue number>
 ddev mr [--https] <merge request or drupal.org issue URL>
 ```
 
-Adds the issue fork as a remote that tracks only the merge request branch, checks the branch out and updates Composer. The project is `core` or a module cloned with `ddev add-module`.
+Adds the issue fork as a remote that tracks only the merge request branch, checks the branch out and updates Composer. The project is `core` or a module name. A module that isn't cloned yet is added with `ddev add-module` first, on the branch the merge request targets.
 
 | Option | Description |
 | ------ | ----------- |

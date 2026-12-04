@@ -138,6 +138,8 @@ ddev mr https://git.drupalcode.org/project/drupal/-/merge_requests/16853
 ddev mr https://www.drupal.org/project/drupal/issues/3563677    # or the issue page
 ```
 
+A module that isn't cloned yet is added with `ddev add-module` first, on the branch the merge request targets. If the module's directory exists but isn't a git checkout, the command stops. Remove the module with `ddev remove-module` first.
+
 For core it ends in `ddev composer update`, which is what clears the "package is in the lock file as 11.x-dev but that does not satisfy your constraint 12.x-dev" failure you get from `ddev composer install` after switching between major branches by hand. For a contrib module the constraint follows the branch the merge request targets.
 
 The branch tracks the fork, so a plain `git push` updates the merge request. Pass `--https` for a remote you cannot push to.
