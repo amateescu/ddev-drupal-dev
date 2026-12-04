@@ -40,6 +40,7 @@ ddev mr https://www.drupal.org/project/drupal/issues/3563677
 Adds the issue fork as a remote tracking only the merge request branch, checks
 it out and re-solves the overlay. The branch tracks the fork, so a plain
 `git push` updates the merge request. `--https` for a remote you cannot push to.
+A module that isn't cloned yet is added with `ddev add-module` first.
 
 ## Composer overlay
 

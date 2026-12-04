@@ -839,6 +839,10 @@ EOF
   run ddev mr Bad-Name 1
   assert_failure
   assert_output --partial "Invalid module name"
+  run ddev mr drupal 1
+  assert_failure
+  assert_output --partial "drupal is core, not a module"
+  assert_file_not_exists "${TESTDIR}/modules/contrib/drupal"
   run ddev mr token abc
   assert_failure
   assert_output --partial "is not a merge request or issue number"
@@ -869,6 +873,13 @@ EOF
   assert_failure
   run ddev composer show drupal/token
   assert_failure
+
+  # mr: a module directory that isn't a git checkout is not cloned over
+  mkdir -p "${TESTDIR}/modules/contrib/token"
+  run ddev mr --https token 133
+  assert_failure
+  assert_output --partial "Remove it first with: ddev remove-module token"
+  rmdir "${TESTDIR}/modules/contrib/token"
 
   # Clones with a specific branch, and sets the commit identity from the
   # environment
@@ -998,13 +1009,22 @@ EOF
   refute_output --partial "modules/contrib/wse"
   rm -rf "${TESTDIR}/wse-main"
 
-  # Custom installer-paths: modules/ instead of modules/contrib/
+  # Custom installer-paths: modules/ instead of modules/contrib/. token isn't
+  # cloned here, so it is added by 'ddev mr' through add-module, on the branch
+  # the merge request targets. The merge request branch is checked out after
+  # that. The constraint is already right, so Composer doesn't run again.
   run ddev composer config extra.installer-paths.modules/\{\$name\} '["type:drupal-module"]' --json
   assert_success
-  run ddev add-module --https token
+  run ddev mr --https token 133
   assert_success
+  assert_output --partial "Merge request !133"
+  assert_output --partial "drupal/token isn't cloned yet, so adding it on 8.x-1.x first."
+  refute_output --partial "Updating drupal/token"
   assert_file_exists "${TESTDIR}/modules/token/token.info.yml"
   assert_file_not_exists "${TESTDIR}/modules/contrib/token"
+  assert_git_checkout "${TESTDIR}/modules/token" "3609143-do-not-load"
+  run grep -o '"drupal/token": "[^"]*"' "${TESTDIR}/composer.local.json"
+  assert_output --partial "1.x-dev"
   run grep -q '"modules/token"' "${TESTDIR}/composer.local.json"
   assert_success
   run ddev composer show drupal/token

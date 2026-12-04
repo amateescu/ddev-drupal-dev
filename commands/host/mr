@@ -25,7 +25,8 @@ usage() {
   echo ""
   echo "Adds the issue fork as a remote, checks out the merge request branch"
   echo "and updates Composer to match. Use 'core' for the checkout at the"
-  echo "project root, or a module name for a module cloned with 'ddev add-module'."
+  echo "project root, or a module name. A module that isn't cloned yet is added"
+  echo "with 'ddev add-module' first, on the branch the merge request targets."
   echo ""
   echo "Options:"
   echo "  --https    Use HTTPS for the fork remote instead of SSH (no push access)"
@@ -85,6 +86,14 @@ if [ -z "$PROJECT" ]; then
   else
     PROJECT="${GITLAB_PATH#project/}"
   fi
+fi
+
+# Drupal core is never a module. Without this check, a project named "drupal"
+# would be cloned into the module directory below.
+if [ "$PROJECT" != "core" ] && [ "$GITLAB_PATH" = "project/drupal" ]; then
+  echo "Error: drupal is core, not a module. Use 'core' for the checkout at the"
+  echo "project root, for example: ddev mr core $NUMBER"
+  exit 1
 fi
 
 if [[ ! "$NUMBER" =~ ^[0-9]+$ ]]; then
@@ -168,9 +177,21 @@ else
   DIR=$(get_module_dir "$PROJECT")
 fi
 
+# A module that isn't cloned yet is added on the branch the merge request
+# targets. The merge request was found on drupal.org, so the project exists.
+ADDED=false
+if [ "$PROJECT" != "core" ] && [ ! -e "$DIR" ]; then
+  echo "drupal/$PROJECT isn't cloned yet, so adding it on $TARGET_BRANCH first."
+  ADD_MODULE_ARGS=()
+  [ "$USE_HTTPS" = true ] && ADD_MODULE_ARGS+=(--https)
+  ddev add-module "${ADD_MODULE_ARGS[@]}" "$PROJECT" "$TARGET_BRANCH"
+  ADDED=true
+  echo ""
+fi
+
 if ! is_git_checkout "$DIR"; then
   echo "Error: $DIR is not a git checkout."
-  [ "$PROJECT" = "core" ] || echo "Use 'ddev add-module $PROJECT' to clone it first."
+  [ "$PROJECT" = "core" ] || echo "Remove it first with: ddev remove-module $PROJECT"
   exit 1
 fi
 
@@ -228,8 +249,12 @@ if [ "$COMPOSER_VERSION" = "*" ]; then
   echo ""
 fi
 
-echo "Updating drupal/$PROJECT to $COMPOSER_VERSION..."
-ddev composer require --no-interaction --update-with-all-dependencies "drupal/$PROJECT:$COMPOSER_VERSION"
+# A module added above was already required at this version by add-module. The
+# version there comes from the same target branch.
+if [ "$ADDED" = false ]; then
+  echo "Updating drupal/$PROJECT to $COMPOSER_VERSION..."
+  ddev composer require --no-interaction --update-with-all-dependencies "drupal/$PROJECT:$COMPOSER_VERSION"
+fi
 
 echo ""
 printf '\033[32m  Done! drupal/%s is on !%s (%s), which targets %s\033[0m\n' \
