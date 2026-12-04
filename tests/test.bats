@@ -247,9 +247,11 @@ teardown_file() {
   # setup_file installed the add-on from the local directory.
   health_checks
 
-  # A project with no configuration of its own is checked with core's, which
-  # reports the missing return type and the missing class doc comment through
-  # core's own rules.
+  # A project with no configuration of its own is checked with core's. Core's
+  # PHPStan configuration runs at level 1 and reports a variable that might not
+  # be defined. Core's PHP CodeSniffer standard reports the missing class doc
+  # comment. Neither is reported at level 0 or by the one-rule standard, which
+  # are set up for the project further down.
   mkdir -p "${TESTDIR}/modules/custom/stantest/src"
   cat > "${TESTDIR}/modules/custom/stantest/src/Example.php" <<'EOF'
 <?php
@@ -258,15 +260,18 @@ namespace Drupal\stantest;
 
 class Example {
 
-  public function value() {
-    return 1;
+  public function value(bool $set): int {
+    if ($set) {
+      $value = 1;
+    }
+    return $value;
   }
 
 }
 EOF
   run ddev phpstan modules/custom/stantest
   assert_failure
-  assert_output --partial "no return type specified"
+  assert_output --partial "might not be defined"
   run ddev phpcs modules/custom/stantest
   assert_failure
   assert_output --partial "Missing class doc comment"
@@ -278,14 +283,14 @@ EOF
   assert_output --partial "Missing class doc comment"
   run ddev phpstan 'modules/custom/**/*.php'
   assert_failure
-  assert_output --partial "no return type specified"
+  assert_output --partial "might not be defined"
 
   # Paths are relative to the directory the command runs from, and a run
   # without paths checks that directory instead of the whole codebase.
   cd "${TESTDIR}/modules/custom/stantest"
   run ddev phpstan
   assert_failure
-  assert_output --partial "no return type specified"
+  assert_output --partial "might not be defined"
   run ddev phpcs src
   assert_failure
   assert_output --partial "Missing class doc comment"
