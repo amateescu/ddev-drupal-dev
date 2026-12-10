@@ -1,7 +1,8 @@
 #ddev-generated
 # A second database container with its data in memory, for `ddev phpunit`. It
 # runs the same database server as the project database, which stays on disk.
-# For MySQL and MariaDB it also reads the same .ddev/mysql configuration.
+# For MySQL and MariaDB it also reads the same .ddev/mysql configuration, and
+# drupal-dev/testdb.cnf after it, for a smaller redo log.
 # Kernel and functional tests spend most of their time creating and dropping
 # tables, and on tmpfs those statements don't wait for the disk.
 #
@@ -35,10 +36,15 @@ services:
     # stop and the data directory doesn't, so starting the same container
     # again (after a reboot or a Docker restart) fails on the leftover files.
     # Clearing it first makes every start a fresh one.
+    #
+    # The server reads the files in /etc/mysql/conf.d in name order, and the
+    # last value of an option wins. testdb.cnf is copied under a zz- name so
+    # it sorts after the project's .ddev/mysql files. The -f is needed to
+    # replace the read-only copy left by an earlier start.
     entrypoint:
       - /bin/sh
       - -c
-      - if command -v postgres >/dev/null; then exec docker-entrypoint.sh postgres; fi; rm -rf /var/tmp/base_db && exec /docker-entrypoint.sh
+      - if command -v postgres >/dev/null; then exec docker-entrypoint.sh postgres; fi; rm -rf /var/tmp/base_db && cp -f /mnt/ddev_config/drupal-dev/testdb.cnf /etc/mysql/conf.d/zz-drupal-dev-testdb.cnf && exec /docker-entrypoint.sh
     restart: "no"
     labels:
       com.ddev.site-name: ${DDEV_SITENAME}

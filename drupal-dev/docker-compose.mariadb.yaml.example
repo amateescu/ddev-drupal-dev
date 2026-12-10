@@ -18,8 +18,9 @@ services:
     container_name: ddev-${DDEV_SITENAME}-mariadb
     image: mariadb:10.11
     # The binary log is off by default in MariaDB. This keeps it off, since on
-    # tmpfs it would grow in memory.
-    command: --skip-log-bin
+    # tmpfs it would grow in memory. The redo log is in the data directory too,
+    # and is 96 MB by default. Tests don't run slower with 8 MB.
+    command: --skip-log-bin --innodb-log-file-size=8M
     restart: "no"
     labels:
       com.ddev.site-name: ${DDEV_SITENAME}

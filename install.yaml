@@ -18,6 +18,7 @@ project_files:
   - drupal-dev/docker-compose.mariadb.yaml.example
   - drupal-dev/docker-compose.mysql.yaml.example
   - drupal-dev/docker-compose.postgres.yaml.example
+  - drupal-dev/testdb.cnf
   - commands/host/phpunit
   - commands/host/add-module
   - commands/host/update-module

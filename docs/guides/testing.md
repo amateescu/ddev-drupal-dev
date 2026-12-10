@@ -79,7 +79,7 @@ Set the image tag in `.ddev/docker-compose.mysql.yaml` to the MySQL version you 
 
 Kernel and functional tests spend most of their time creating and dropping tables. With the database in memory those statements don't wait for the disk, which makes a typical kernel test class about three times faster.
 
-The add-on includes a second database container, testdb, that keeps its data in memory. It runs the same database server as the project database, so results match a run on the project database. For MySQL and MariaDB it uses DDEV's database image and the same `.ddev/mysql` configuration. For PostgreSQL it uses the official image with its default configuration. The project database stays on disk and doesn't get any test tables.
+The add-on includes a second database container, testdb, that keeps its data in memory. It runs the same database server as the project database, so results match a run on the project database. For MySQL and MariaDB it uses DDEV's database image and the same `.ddev/mysql` configuration, with an 8 MB redo log instead of DDEV's 256 MB. The setting is in `.ddev/drupal-dev/testdb.cnf`, which is read after `.ddev/mysql`. For PostgreSQL it uses the official image with its default configuration. The project database stays on disk and doesn't get any test tables.
 
 testdb is behind a Docker Compose profile and doesn't run until you turn it on. To keep it on for the project:
 
@@ -120,7 +120,7 @@ Things to know:
 
 - The data is gone on every restart. Tests don't need it to stay: each test creates its own tables.
 - testdb sets up an empty data directory each time it starts, which adds a few seconds to `ddev start`.
-- Memory use is capped at 1 GB per container and 256 MB for SQLite, and only what is stored counts. An empty MySQL or MariaDB server takes about 350 MB of testdb's cap, and a run of core's Views kernel tests added about 30 MB on top. An empty PostgreSQL server takes about 50 MB. To raise a cap, change the `size=` of the `tmpfs` entry and restart: in `.ddev/docker-compose.drupal-dev-testdb.yaml` for testdb, `.ddev/docker-compose.drupal-dev-sqlite.yaml` for SQLite, or your copy of the mysql, mariadb or postgres example. Remove the `#ddev-generated` line from an add-on file first, so updating the add-on doesn't overwrite your change.
+- Memory use is capped at 1 GB per container and 256 MB for SQLite, and only what is stored counts. An empty MySQL or MariaDB server takes about 100 MB of testdb's cap, and a run of core's Views kernel tests added about 30 MB on top. An empty PostgreSQL server takes about 50 MB. To raise a cap, change the `size=` of the `tmpfs` entry and restart: in `.ddev/docker-compose.drupal-dev-testdb.yaml` for testdb, `.ddev/docker-compose.drupal-dev-sqlite.yaml` for SQLite, or your copy of the mysql, mariadb or postgres example. Remove the `#ddev-generated` line from an add-on file first, so updating the add-on doesn't overwrite your change.
 - A SQLite test that crashes leaves its database file in `/mnt/test-db` until the next restart.
 
 ## Browser tests

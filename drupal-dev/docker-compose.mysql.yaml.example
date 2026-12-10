@@ -18,8 +18,12 @@ services:
     container_name: ddev-${DDEV_SITENAME}-mysql
     image: mysql:8.0
     # The binary log is on by default in MySQL 8. It lives in the data
-    # directory, so on tmpfs it would grow in memory.
-    command: --skip-log-bin
+    # directory, so on tmpfs it would grow in memory. The redo log is there
+    # too, and is 100 MB by default. 8 MB is the smallest size MySQL accepts,
+    # and tests don't run slower with it. MySQL before 8.0.30 doesn't support
+    # this option. Because of the loose- prefix, it skips the option instead
+    # of failing to start.
+    command: --skip-log-bin --loose-innodb-redo-log-capacity=8M
     restart: "no"
     labels:
       com.ddev.site-name: ${DDEV_SITENAME}
