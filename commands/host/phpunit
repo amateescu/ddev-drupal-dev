@@ -110,7 +110,7 @@ use_testdb() {
   echo
   echo "  ddev dotenv set .ddev/.env --compose-profiles=$profiles && ddev restart"
   echo
-  echo "To start it until the next restart, without restarting anything else:"
+  echo "To start it until the next restart, without restarting the other containers:"
   echo
   echo "  ddev start --profiles=testdb"
   exit 1

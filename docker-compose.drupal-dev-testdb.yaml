@@ -1,7 +1,8 @@
 #ddev-generated
 # A second database container with its data in memory, for `ddev phpunit`. It
 # runs the same database server as the project database, which stays on disk.
-# For MySQL and MariaDB it also reads the same .ddev/mysql configuration.
+# For MySQL and MariaDB it also reads the same .ddev/mysql configuration, with a
+# smaller redo log on top, set in drupal-dev/testdb.Dockerfile.
 # Kernel and functional tests spend most of their time creating and dropping
 # tables, and on tmpfs those statements don't wait for the disk.
 #
@@ -10,35 +11,57 @@
 #
 #   ddev dotenv set .ddev/.env --compose-profiles=testdb && ddev restart
 #
-# To start it until the next restart, without restarting anything else:
+# To start it until the next restart:
 #
 #   ddev start --profiles=testdb
 #
-# The data is gone on every restart, and the server sets up an empty data
-# directory each time it starts, which takes a few seconds. Memory use is capped
-# by the tmpfs size below.
+# testdb has a build section, so for DDEV this is a full start of the running
+# project: hooks run and images are built again. The other containers keep
+# running and aren't restarted.
+#
+# The data is gone on every restart. On each start, a data directory prepared
+# at image build time is copied in, and the server is ready in about a second.
+# Memory use is capped by the tmpfs size below.
 services:
   testdb:
     profiles:
       - testdb
     container_name: ddev-${DDEV_SITENAME}-testdb
-    # The image the project's db container is built from. For MySQL and
-    # MariaDB that is DDEV's image, which brings its own healthcheck and the
-    # db/db credentials, and has the binary log off. For PostgreSQL it is the
-    # official image, which runs on its default configuration here.
-    image: ${DDEV_DBIMAGE}
+    # Built on top of the image the project's db container is built from. For
+    # MySQL and MariaDB that is DDEV's image, which brings its own healthcheck
+    # and the db/db credentials, and has the binary log off. A data directory
+    # that is ready to use and a small redo log are added on top, in
+    # drupal-dev/testdb.Dockerfile. For PostgreSQL it is the official image,
+    # which runs on its default configuration here.
+    #
+    # The tag follows DDEV's pattern for built images of add-on services, so
+    # DDEV pulls the base image before the build, and each project gets its
+    # own image.
+    image: ${DDEV_DBIMAGE}-${DDEV_SITENAME}-testdb-built
+    build:
+      context: ./drupal-dev
+      dockerfile: testdb.Dockerfile
+      args:
+        BASE_IMAGE: ${DDEV_DBIMAGE}
     # DDEV's images don't start as root. DDEV runs them as the host user too.
     user: "${DDEV_UID}:${DDEV_GID}"
-    # PostgreSQL starts with the official image's entrypoint. On an empty data
-    # directory DDEV's MySQL and MariaDB image unpacks its base database into
-    # /var/tmp/base_db and copies it in from there. That directory survives a
-    # stop and the data directory doesn't, so starting the same container
-    # again (after a reboot or a Docker restart) fails on the leftover files.
-    # Clearing it first makes every start a fresh one.
+    # PostgreSQL starts with the official image's entrypoint. For MySQL and
+    # MariaDB the prepared data directory is copied into the empty tmpfs one
+    # first. DDEV's entrypoint then finds a data directory that is set up and
+    # starts the server right away.
+    #
+    # /tmp/healthy is removed first. It is written by DDEV's /healthcheck.sh
+    # and survives a stop. When the healthcheck finds it, the check sleeps 59
+    # seconds. DDEV's entrypoint removes it too, but only after the copy, and
+    # the first check can come before that on a slow disk.
+    #
+    # The redo log setting from the image is copied into /etc/mysql/conf.d
+    # under a zz- name, so it sorts after the project's .ddev/mysql files. The
+    # -f is needed to replace the read-only copy left by an earlier start.
     entrypoint:
       - /bin/sh
       - -c
-      - if command -v postgres >/dev/null; then exec docker-entrypoint.sh postgres; fi; rm -rf /var/tmp/base_db && exec /docker-entrypoint.sh
+      - if command -v postgres >/dev/null; then exec docker-entrypoint.sh postgres; fi; rm -f /tmp/healthy && cp -f /opt/testdb.cnf /etc/mysql/conf.d/zz-drupal-dev-testdb.cnf && cp -R /opt/testdb-seed/. /var/lib/mysql/ && exec /docker-entrypoint.sh
     restart: "no"
     labels:
       com.ddev.site-name: ${DDEV_SITENAME}
@@ -60,13 +83,17 @@ services:
     volumes:
       - .:/mnt/ddev_config:ro
     # A healthcheck here replaces the one in DDEV's image, so this runs that
-    # image's /healthcheck.sh with the same timing, plus the start period
-    # DDEV gives its own db service for a slow first start. The official PostgreSQL
+    # image's /healthcheck.sh with the same timing. The official PostgreSQL
     # image doesn't have one. pg_isready goes over TCP because the setup
     # server the image starts first only listens on the socket.
+    #
+    # There is no start period. During one, Docker 25 and later check every
+    # 5 seconds instead of every interval, so testdb would show as healthy
+    # about 5 seconds after start even though it is ready in about 1. With 120
+    # retries a second apart, a slow machine still has 2 minutes, like the
+    # start period DDEV gives its own db service.
     healthcheck:
       test: ["CMD-SHELL", "if command -v pg_isready >/dev/null; then pg_isready -q -h 127.0.0.1 -U db -d db; else /healthcheck.sh; fi"]
       interval: 1s
       timeout: 120s
-      retries: 30
-      start_period: 120s
+      retries: 120
