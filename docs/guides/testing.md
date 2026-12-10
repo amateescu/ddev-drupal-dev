@@ -119,7 +119,7 @@ A separate container has to keep its data in memory for `--memory` to use it. `d
 Things to know:
 
 - The data is gone on every restart. Tests don't need it to stay: each test creates its own tables.
-- testdb sets up an empty data directory each time it starts, which adds a few seconds to `ddev start`.
+- For MySQL and MariaDB, testdb's image is built on top of the project's database image, with a data directory that is ready to use. `ddev start` builds it the first time, which takes a few seconds, and again after a DDEV or database version change. On each start, that data directory is copied into memory, and testdb is ready in about a second.
 - Memory use is capped at 1 GB per container and 256 MB for SQLite, and only what is stored counts. An empty MySQL or MariaDB server takes about 100 MB of testdb's cap, and a run of core's Views kernel tests added about 30 MB on top. An empty PostgreSQL server takes about 50 MB. To raise a cap, change the `size=` of the `tmpfs` entry and restart: in `.ddev/docker-compose.drupal-dev-testdb.yaml` for testdb, `.ddev/docker-compose.drupal-dev-sqlite.yaml` for SQLite, or your copy of the mysql, mariadb or postgres example. Remove the `#ddev-generated` line from an add-on file first, so updating the add-on doesn't overwrite your change.
 - A SQLite test that crashes leaves its database file in `/mnt/test-db` until the next restart.
 

@@ -204,6 +204,7 @@ health_checks() {
   assert_file_not_exists "${TESTDIR}/.ddev/docker-compose.mariadb.yaml"
   assert_file_exists "${TESTDIR}/.ddev/drupal-dev/docker-compose.postgres.yaml.example"
   assert_file_exists "${TESTDIR}/.ddev/drupal-dev/testdb.cnf"
+  assert_file_exists "${TESTDIR}/.ddev/drupal-dev/testdb.Dockerfile"
 
   # Verify the cheat sheet was copied and is gitignored
   assert_file_exists "${TESTDIR}/DRUPAL-DEV.md"
@@ -522,6 +523,12 @@ EOF
   assert_success
   [ "$(docker inspect -f '{{.State.StartedAt}}' "ddev-${PROJNAME}-web")" = "${web_started}" ]
 
+  # testdb starts from the data directory prepared in its image. DDEV's
+  # entrypoint prints "Database initialized" only when it sets one up itself.
+  run docker logs "ddev-${PROJNAME}-testdb"
+  assert_success
+  refute_output --partial "Database initialized"
+
   # testdb has an 8 MB redo log, set in testdb.cnf. The project database
   # keeps DDEV's larger one.
   [ "$(redo_log_size testdb)" = 8388608 ]
@@ -554,10 +561,14 @@ EOF
   assert_output --partial "Using database: mariadb (in memory)"
 
   # Starting the same container again, which a reboot does, gives a working
-  # server on an empty data directory, with the same redo log size.
+  # server on an empty data directory, copied in from the image again, with
+  # the same redo log size.
   docker stop "ddev-${PROJNAME}-testdb" >/dev/null
   docker start "ddev-${PROJNAME}-testdb" >/dev/null
   wait_healthy "ddev-${PROJNAME}-testdb"
+  run docker logs "ddev-${PROJNAME}-testdb"
+  assert_success
+  refute_output --partial "Database initialized"
   [ "$(redo_log_size testdb)" = 8388608 ]
   run ddev phpunit --memory --filter=testSetUp core/tests/Drupal/KernelTests/KernelTestBaseTest.php
   assert_success

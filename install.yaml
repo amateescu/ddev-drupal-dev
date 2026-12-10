@@ -19,6 +19,7 @@ project_files:
   - drupal-dev/docker-compose.mysql.yaml.example
   - drupal-dev/docker-compose.postgres.yaml.example
   - drupal-dev/testdb.cnf
+  - drupal-dev/testdb.Dockerfile
   - commands/host/phpunit
   - commands/host/add-module
   - commands/host/update-module

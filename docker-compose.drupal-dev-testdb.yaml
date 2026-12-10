@@ -15,27 +15,32 @@
 #
 #   ddev start --profiles=testdb
 #
-# The data is gone on every restart, and the server sets up an empty data
-# directory each time it starts, which takes a few seconds. Memory use is capped
-# by the tmpfs size below.
+# The data is gone on every restart. On each start, a data directory prepared
+# at image build time is copied in, and the server is ready in about a second.
+# Memory use is capped by the tmpfs size below.
 services:
   testdb:
     profiles:
       - testdb
     container_name: ddev-${DDEV_SITENAME}-testdb
-    # The image the project's db container is built from. For MySQL and
-    # MariaDB that is DDEV's image, which brings its own healthcheck and the
-    # db/db credentials, and has the binary log off. For PostgreSQL it is the
-    # official image, which runs on its default configuration here.
-    image: ${DDEV_DBIMAGE}
+    # Built on top of the image the project's db container is built from. For
+    # MySQL and MariaDB that is DDEV's image, which brings its own healthcheck
+    # and the db/db credentials, and has the binary log off. A data directory
+    # that is ready to use is added on top, in drupal-dev/testdb.Dockerfile.
+    # For PostgreSQL it is the official image, which runs on its default
+    # configuration here.
+    image: ${DDEV_DBIMAGE}-drupal-dev-testdb
+    build:
+      context: ./drupal-dev
+      dockerfile: testdb.Dockerfile
+      args:
+        BASE_IMAGE: ${DDEV_DBIMAGE}
     # DDEV's images don't start as root. DDEV runs them as the host user too.
     user: "${DDEV_UID}:${DDEV_GID}"
-    # PostgreSQL starts with the official image's entrypoint. On an empty data
-    # directory DDEV's MySQL and MariaDB image unpacks its base database into
-    # /var/tmp/base_db and copies it in from there. That directory survives a
-    # stop and the data directory doesn't, so starting the same container
-    # again (after a reboot or a Docker restart) fails on the leftover files.
-    # Clearing it first makes every start a fresh one.
+    # PostgreSQL starts with the official image's entrypoint. For MySQL and
+    # MariaDB the prepared data directory is copied into the empty tmpfs one
+    # first. DDEV's entrypoint then finds a data directory that is set up and
+    # starts the server right away.
     #
     # The server reads the files in /etc/mysql/conf.d in name order, and the
     # last value of an option wins. testdb.cnf is copied under a zz- name so
@@ -44,7 +49,7 @@ services:
     entrypoint:
       - /bin/sh
       - -c
-      - if command -v postgres >/dev/null; then exec docker-entrypoint.sh postgres; fi; rm -rf /var/tmp/base_db && cp -f /mnt/ddev_config/drupal-dev/testdb.cnf /etc/mysql/conf.d/zz-drupal-dev-testdb.cnf && exec /docker-entrypoint.sh
+      - if command -v postgres >/dev/null; then exec docker-entrypoint.sh postgres; fi; cp -f /mnt/ddev_config/drupal-dev/testdb.cnf /etc/mysql/conf.d/zz-drupal-dev-testdb.cnf && cp -R /opt/testdb-seed/. /var/lib/mysql/ && exec /docker-entrypoint.sh
     restart: "no"
     labels:
       com.ddev.site-name: ${DDEV_SITENAME}
@@ -66,13 +71,17 @@ services:
     volumes:
       - .:/mnt/ddev_config:ro
     # A healthcheck here replaces the one in DDEV's image, so this runs that
-    # image's /healthcheck.sh with the same timing, plus the start period
-    # DDEV gives its own db service for a slow first start. The official PostgreSQL
+    # image's /healthcheck.sh with the same timing. The official PostgreSQL
     # image doesn't have one. pg_isready goes over TCP because the setup
     # server the image starts first only listens on the socket.
+    #
+    # There is no start period. During one, Docker 25 and later check every
+    # 5 seconds instead of every interval, so testdb would show as healthy
+    # about 5 seconds after start even though it is ready in about 1. With 120
+    # retries a second apart, a slow machine still has 2 minutes, like the
+    # start period DDEV gives its own db service.
     healthcheck:
       test: ["CMD-SHELL", "if command -v pg_isready >/dev/null; then pg_isready -q -h 127.0.0.1 -U db -d db; else /healthcheck.sh; fi"]
       interval: 1s
       timeout: 120s
-      retries: 30
-      start_period: 120s
+      retries: 120
