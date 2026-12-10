@@ -27,9 +27,10 @@
 #   doesn't support it. Because of the loose- prefix, such a server logs a
 #   warning and skips it instead of failing to start.
 # - MySQL 5.6 and 5.7: innodb_log_file_size, for each of the 2 log files.
-# - MariaDB 10.0 and later: innodb_log_file_size.
+# - MariaDB 10.0 and later: innodb_log_file_size. MariaDB 10.0 to 10.4 have
+#   2 log files, so they get 16 MB.
 # - MySQL 5.5 and MariaDB 5.5: nothing. They can't resize the starter
-#   database's 48 MB redo log and fail to start with another size.
+#   database's two 48 MB redo log files and fail to start with another size.
 #
 # The copy sorts after the project's .ddev/mysql files in /etc/mysql/conf.d,
 # so its values win over those and over DDEV's defaults. A project file with a

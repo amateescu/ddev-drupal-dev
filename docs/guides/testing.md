@@ -79,7 +79,7 @@ Set the image tag in `.ddev/docker-compose.mysql.yaml` to the MySQL version you 
 
 Kernel and functional tests spend most of their time creating and dropping tables. With the database in memory those statements don't wait for the disk, which makes a typical kernel test class about three times faster.
 
-The add-on includes a second database container, testdb, that keeps its data in memory. It runs the same database server as the project database, so results match a run on the project database. For MySQL and MariaDB it uses DDEV's database image and the same `.ddev/mysql` configuration, with an 8 MB redo log instead of DDEV's 256 MB. MySQL 5.5 and MariaDB 5.5 keep DDEV's 48 MB, because they can't resize it. The setting is in `.ddev/drupal-dev/testdb.Dockerfile` and is read after `.ddev/mysql`. For PostgreSQL it uses the official image with its default configuration. The project database stays on disk and doesn't get any test tables.
+The add-on includes a second database container, testdb, that keeps its data in memory. It runs the same database server as the project database, so results match a run on the project database. For MySQL and MariaDB it uses DDEV's database image and the same `.ddev/mysql` configuration, with an 8 MB redo log instead of DDEV's 256 MB. MariaDB 10.0 to 10.4 get 16 MB, as two 8 MB files. MySQL 5.5 and MariaDB 5.5 keep DDEV's two 48 MB files, because they can't resize them. The setting is in `.ddev/drupal-dev/testdb.Dockerfile` and is read after `.ddev/mysql`. For PostgreSQL it uses the official image with its default configuration. The project database stays on disk and doesn't get any test tables.
 
 testdb is behind a Docker Compose profile and doesn't run until you turn it on. To keep it on for the project:
 
