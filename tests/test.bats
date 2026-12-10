@@ -203,7 +203,6 @@ health_checks() {
   assert_file_exists "${TESTDIR}/.ddev/drupal-dev/docker-compose.mariadb.yaml.example"
   assert_file_not_exists "${TESTDIR}/.ddev/docker-compose.mariadb.yaml"
   assert_file_exists "${TESTDIR}/.ddev/drupal-dev/docker-compose.postgres.yaml.example"
-  assert_file_exists "${TESTDIR}/.ddev/drupal-dev/testdb.cnf"
   assert_file_exists "${TESTDIR}/.ddev/drupal-dev/testdb.Dockerfile"
 
   # Verify the cheat sheet was copied and is gitignored
@@ -517,7 +516,8 @@ EOF
   assert_failure
   assert_output --partial "--compose-profiles=other,testdb"
 
-  # Starting the profile on the running project starts only testdb.
+  # Starting the profile on the running project starts testdb and doesn't
+  # restart the web container.
   web_started="$(docker inspect -f '{{.State.StartedAt}}' "ddev-${PROJNAME}-web")"
   run ddev start -y --profiles=testdb
   assert_success
@@ -529,8 +529,8 @@ EOF
   assert_success
   refute_output --partial "Database initialized"
 
-  # testdb has an 8 MB redo log, set in testdb.cnf. The project database
-  # keeps DDEV's larger one.
+  # testdb has an 8 MB redo log, set in testdb.Dockerfile. The project
+  # database keeps DDEV's larger one.
   [ "$(redo_log_size testdb)" = 8388608 ]
   [ "$(redo_log_size db)" -gt 8388608 ]
 

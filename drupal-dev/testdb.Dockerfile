@@ -1,8 +1,11 @@
 #ddev-generated
 # The image for the testdb container in docker-compose.drupal-dev-testdb.yaml.
-# It is the project's database image plus a data directory that is ready to
-# use, in /opt/testdb-seed. On every start, that directory is copied into
-# testdb's empty tmpfs data directory.
+# It is the project's database image plus two things:
+#
+# - A data directory that is ready to use, in /opt/testdb-seed. On every start,
+#   that directory is copied into testdb's empty tmpfs data directory.
+# - /opt/testdb.cnf, which sets a small redo log. On every start, it is copied
+#   to /etc/mysql/conf.d/zz-drupal-dev-testdb.cnf.
 #
 # DDEV's entrypoint sets up an empty data directory on start. It unpacks a
 # backup of a starter database and runs the backup tool's --prepare step on
@@ -15,8 +18,34 @@
 # version in the file must match the one computed from `mysqld -V` in the
 # script. Otherwise the script runs mysql_upgrade before it starts the server.
 #
+# DDEV sets a 256 MB redo log for the project database. On testdb the redo log
+# is on tmpfs, so all of it stays in memory. 8 MB is the smallest size MySQL
+# 8.0 accepts, and core's node kernel tests run just as fast with it. The
+# option and the size depend on the server version:
+#
+# - MySQL 8.0 and later: innodb_redo_log_capacity. MySQL before 8.0.30
+#   doesn't support it. Because of the loose- prefix, such a server logs a
+#   warning and skips it instead of failing to start.
+# - MySQL 5.6 and 5.7: innodb_log_file_size, for each of the 2 log files.
+# - MariaDB 10.0 and later: innodb_log_file_size.
+# - MySQL 5.5 and MariaDB 5.5: nothing. They can't resize the starter
+#   database's 48 MB redo log and fail to start with another size.
+#
+# The copy sorts after the project's .ddev/mysql files in /etc/mysql/conf.d,
+# so its values win over those and over DDEV's defaults. A project file with a
+# name that sorts after it, such as zzz.cnf, still wins.
+#
+# The file isn't written to /etc/mysql/conf.d here. When the project has
+# .ddev/mysql files, DDEV's entrypoint runs chmod on every file in that
+# directory. The chmod fails on a file owned by root, and the entrypoint stops
+# on the error. The copy made at start is owned by the user the container runs
+# as.
+#
 # PostgreSQL images don't have /mysqlbase, so they are left unchanged.
-ARG BASE_IMAGE
+#
+# BASE_IMAGE is always set by the compose file. The default is only there
+# because Docker warns about an ARG without one that is used in FROM.
+ARG BASE_IMAGE="scratch"
 FROM ${BASE_IMAGE}
 RUN set -eu; \
     [ -d /mysqlbase ] || exit 0; \
@@ -40,10 +69,22 @@ RUN set -eu; \
     esac; \
     $tool --prepare --skip-innodb-use-native-aio --target-dir /tmp/base_db > /tmp/prepare.log 2>&1 || { cat /tmp/prepare.log; exit 1; }; \
     $tool --copy-back --skip-innodb-use-native-aio --datadir=/opt/testdb-seed --target-dir /tmp/base_db > /tmp/copy-back.log 2>&1 || { cat /tmp/copy-back.log; exit 1; }; \
-    PATH="$PATH:/usr/sbin:/usr/local/bin:/usr/local/mysql/bin" mysqld -V 2>/dev/null | awk '{print $3}' \
-      | awk -F- '{ sub( /\.[0-9]+(-.*)?$/, "", $1); server_type="mysql"; if ($2 ~ /^MariaDB/) { server_type="mariadb" }; print server_type "_" $1 }' \
-      > /opt/testdb-seed/db_mariadb_version.txt; \
-    grep -q _ /opt/testdb-seed/db_mariadb_version.txt; \
+    raw_version="$(PATH="$PATH:/usr/sbin:/usr/local/bin:/usr/local/mysql/bin" mysqld -V 2>/dev/null)"; \
+    version="$(echo "$raw_version" | awk '{print $3}' \
+      | awk -F- '{ sub( /\.[0-9]+(-.*)?$/, "", $1); server_type="mysql"; if ($2 ~ /^MariaDB/) { server_type="mariadb" }; print server_type "_" $1 }')"; \
+    case "$version" in \
+      mysql_[0-9]*.[0-9]*|mariadb_[0-9]*.[0-9]*) ;; \
+      *) echo "Unexpected server version '$version' from: $raw_version"; exit 1 ;; \
+    esac; \
+    echo "$version" > /opt/testdb-seed/db_mariadb_version.txt; \
+    case "$version" in \
+      mysql_5.5|mariadb_5.5) redo="# The redo log keeps its size on this version." ;; \
+      mysql_5.*) redo="innodb_log_file_size = 4M" ;; \
+      mysql_*) redo="loose-innodb_redo_log_capacity = 8M" ;; \
+      mariadb_*) redo="innodb_log_file_size = 8M" ;; \
+    esac; \
+    printf '# Written by drupal-dev/testdb.Dockerfile for %s.\n[mysqld]\n%s\n' "$version" "$redo" > /opt/testdb.cnf; \
+    chmod 644 /opt/testdb.cnf; \
     cd /; \
     rm -rf /tmp/base_db /tmp/prepare.log /tmp/copy-back.log; \
     chmod -R a+rX /opt/testdb-seed
