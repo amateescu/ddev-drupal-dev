@@ -2,6 +2,13 @@
 # Shared functions for the drupal-dev host commands. Sourced with:
 #   . "$DDEV_APPROOT/.ddev/drupal-dev/command-helpers.sh"
 
+# Starts the project unless it is running. 'ddev exec' starts a stopped project
+# too, but prints the startup messages to stdout. Call this before the first
+# $(ddev exec ...), or those messages end up in the captured value.
+ensure_project_running() {
+  [ "$DDEV_PROJECT_STATUS" = "running" ] || ddev start
+}
+
 # Checks a module machine name. Prints an error and returns 1 if invalid.
 validate_module_name() {
   local module="$1"

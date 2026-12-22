@@ -101,6 +101,8 @@ if [[ ! "$NUMBER" =~ ^[0-9]+$ ]]; then
   exit 1
 fi
 
+ensure_project_running
+
 # GitLab takes a project path in place of an id, url-encoded.
 ENCODED="${GITLAB_PATH//\//%2F}"
 MR_FIELDS='[.iid, .source_branch, .target_branch, .source_project_id, .state, .title] | @tsv'

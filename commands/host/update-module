@@ -28,6 +28,8 @@ validate_module_name "$MODULE_NAME" || exit 1
 
 cd "$DDEV_APPROOT"
 
+ensure_project_running
+
 MODULE_DIR=$(get_module_dir "$MODULE_NAME")
 
 if ! is_git_checkout "$MODULE_DIR"; then

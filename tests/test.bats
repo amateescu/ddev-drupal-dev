@@ -765,7 +765,10 @@ EOF
   assert_failure
   assert_output --partial "Invalid module name"
 
-  # Clones and requires a contrib module (auto-detect branch)
+  # Clones and requires a contrib module (auto-detect branch). The project is
+  # stopped, so the command has to start it first.
+  run ddev stop
+  assert_success
   run ddev add-module --https token
   assert_success
   assert_file_exists "${TESTDIR}/modules/contrib/token/token.info.yml"
@@ -817,7 +820,9 @@ EOF
 
   # mr: resolves a merge request number, adds the fork remote, checks out its
   # branch and points the constraint at the path repository. 133 is merged, so
-  # what it resolves to does not drift.
+  # what it resolves to does not drift. This also runs on a stopped project.
+  run ddev stop
+  assert_success
   run ddev mr --https token 133
   assert_success
   assert_output --partial "3609143-do-not-load -> 8.x-1.x"
