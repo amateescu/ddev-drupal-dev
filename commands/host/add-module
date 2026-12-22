@@ -50,6 +50,8 @@ validate_module_name "$MODULE_NAME" || exit 1
 
 cd "$DDEV_APPROOT"
 
+ensure_project_running
+
 MODULE_DIR=$(get_module_dir "$MODULE_NAME")
 DRUPAL_GIT_HTTPS="https://git.drupalcode.org/project/$MODULE_NAME.git"
 DRUPAL_GIT_SSH="git@git.drupal.org:project/$MODULE_NAME.git"
