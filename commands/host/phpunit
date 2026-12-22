@@ -7,6 +7,8 @@
 
 set -e
 
+. "$DDEV_APPROOT/.ddev/drupal-dev/command-helpers.sh"
+
 # Git Bash on Windows rewrites arguments that look like absolute paths before
 # they reach ddev, so /var/www/html would turn into a path under the Git install
 # directory. The container paths below must reach ddev as they are. Other shells
@@ -61,6 +63,10 @@ in_memory() {
   done < <(docker inspect -f '{{range $dir, $opts := .HostConfig.Tmpfs}}{{println $dir}}{{end}}{{range .Mounts}}{{if eq .Type "tmpfs"}}{{println .Destination}}{{end}}{{end}}' "$1" 2>/dev/null)
   return 1
 }
+
+# testdb starts with the project when its compose profile is on, so the project
+# has to run before the check below.
+ensure_project_running
 
 # The testdb container's health ("healthy", "starting" or "unhealthy"), or
 # nothing when it isn't running. The container comes from

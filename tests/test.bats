@@ -609,6 +609,17 @@ EOF
   rm .ddev/docker-compose.postgres.yaml
   docker rm -f "ddev-${PROJNAME}-postgres" >/dev/null
 
+  # On a stopped project with the profile on, the project is started first, and
+  # testdb is the default for that run too.
+  printf 'COMPOSE_PROFILES=testdb\n' >> .ddev/.env
+  run ddev stop
+  assert_success
+  run ddev phpunit --filter=testSetUp core/tests/Drupal/KernelTests/KernelTestBaseTest.php
+  sed -i '/^COMPOSE_PROFILES=testdb$/d' .ddev/.env
+  assert_success
+  assert_output --partial "Using database: mariadb (in memory)"
+  docker rm -f "ddev-${PROJNAME}-testdb" >/dev/null
+
   # Tab completion offers the --db values, --memory and --no-memory for a flag,
   # and nothing for a path so the shell completes files
   run ddev __complete phpunit --d
