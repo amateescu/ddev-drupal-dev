@@ -114,7 +114,7 @@ ddev phpunit --db=sqlite core/modules/node              # SQLite, in memory
 | `--no-memory` | the project database | the project database | the project database |
 | `--no-memory --db=sqlite` | `sites/default/files/db.sqlite` | `sites/default/files/db.sqlite` | `sites/default/files/db.sqlite` |
 
-A separate container has to keep its data in memory for `--memory` to use it. `ddev phpunit` doesn't start testdb itself. The output shows which database a run uses, for example `Using database: mysql (in memory)`.
+A separate container has to keep its data in memory for `--memory` to use it. `ddev phpunit` starts a stopped project first, which includes testdb when its profile is on. It doesn't turn the profile on itself. The output shows which database a run uses, for example `Using database: mysql (in memory)`.
 
 Things to know:
 
